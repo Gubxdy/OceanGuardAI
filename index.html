@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="OceanGuard AI marine image screening dashboard">
+    <title>OceanGuard AI | Marine Intelligence</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script src="{{ url_for('static', filename='script.js') }}" defer></script>
+</head>
+<body>
+<header class="topbar">
+    <a class="brand" href="#" onclick="showPage('analyze'); return false;">
+        <span class="brand-icon">🌊</span>
+        <span><strong>OceanGuard AI</strong><small>Marine Intelligence System</small></span>
+    </a>
+    <nav class="navigation">
+        <button class="nav-tab active" data-page="analyze" onclick="showPage('analyze')">Analyze</button>
+        <button class="nav-tab" data-page="dashboard" onclick="showPage('dashboard')">Dashboard</button>
+        <button class="nav-tab" data-page="history" onclick="showPage('history')">History</button>
+        <button class="nav-tab" data-page="about" onclick="showPage('about')">About</button>
+    </nav>
+    <span class="system-status"><span class="status-dot"></span> Local system</span>
+</header>
+
+<main class="container">
+    <div id="alertBox" class="alert" role="alert" hidden></div>
+
+    <!-- ANALYZE PAGE -->
+    <section id="page-analyze" class="page active">
+        <div class="hero">
+            <p class="eyebrow">OCEAN MONITORING • IMAGE SCREENING</p>
+            <h1>Understand what's happening <span>beneath the surface.</span></h1>
+            <p>Upload an ocean or marine image to examine visual features and receive a preliminary pollution-category screening.</p>
+        </div>
+
+        <div class="upload-layout">
+            <section class="panel">
+                <div class="section-heading">
+                    <div><p class="eyebrow">STEP 01</p><h2>Upload an image</h2></div>
+                    <span class="tag">Maximum 16 MB</span>
+                </div>
+
+                <div class="drop-zone" id="dropZone">
+                    <div class="upload-symbol">↥</div>
+                    <h3>Drop your image here</h3>
+                    <p>or select an image from your computer</p>
+                    <button type="button" class="button primary" id="chooseFileBtn">Choose image</button>
+                    <input type="file" id="fileInput" accept=".jpg,.jpeg,.png,.bmp,.tiff,.webp" hidden>
+                    <small>JPG, JPEG, PNG, BMP, TIFF or WebP</small>
+                </div>
+
+                <div id="selectedFile" class="selected-file" hidden></div>
+                <button type="button" id="analyzeBtn" class="button analyze-button" disabled>
+                    Run image screening
+                </button>
+                <p class="helper-text">Images are processed by the local Flask application.</p>
+
+                <div id="progressBox" class="progress-box" hidden>
+                    <div class="spinner"></div>
+                    <span id="progressText">Processing image...</span>
+                </div>
+            </section>
+
+            <section class="panel preview-panel">
+                <div class="section-heading">
+                    <div><p class="eyebrow">STEP 02</p><h2>Image preview</h2></div>
+                </div>
+                <div class="preview-area">
+                    <div id="previewPlaceholder" class="empty-state">
+                        <div class="empty-icon">▧</div>
+                        <p>Your selected image will appear here.</p>
+                    </div>
+                    <img id="previewImg" alt="Selected marine image preview" hidden>
+                </div>
+                <button type="button" id="clearBtn" class="button secondary">Clear selection</button>
+            </section>
+        </div>
+
+        <!-- RESULTS -->
+        <section id="resultsSection" class="results-section" hidden>
+            <div class="section-heading results-heading">
+                <div><p class="eyebrow">SCREENING OUTPUT</p><h2>Analysis report</h2></div>
+                <button type="button" id="copyReportBtn" class="button secondary">Copy report</button>
+            </div>
+
+            <div class="notice">
+                Preliminary image-based screening only. This result does not confirm contamination or replace laboratory or field verification.
+            </div>
+
+            <div class="result-grid">
+                <article class="panel result-card">
+                    <p class="eyebrow">CATEGORY</p>
+                    <h3 id="pollutionType">—</h3>
+                    <p class="muted" id="pollutionLevel">Level: —</p>
+                </article>
+                <article class="panel result-card">
+                    <p class="eyebrow">HEURISTIC MATCH SCORE</p>
+                    <strong class="large-number" id="confidenceStat">—</strong>
+                    <p class="muted">Not a calibrated probability</p>
+                </article>
+                <article class="panel result-card">
+                    <p class="eyebrow">INDICATIVE SEVERITY</p>
+                    <strong class="large-number" id="severityStat">—</strong>
+                    <div class="meter"><span id="severityFill"></span></div>
+                    <p class="muted">Visual heuristic indicator</p>
+                </article>
+                <article class="panel result-card">
+                    <p class="eyebrow">AFFECTED AREA</p>
+                    <strong class="large-number" id="areaStat">Not measured</strong>
+                    <p class="muted">No geospatial area measurement available</p>
+                </article>
+            </div>
+
+            <div class="result-grid secondary-results">
+                <article class="panel">
+                    <h3>Classification scores</h3>
+                    <div id="scoreBars" class="score-bars"></div>
+                </article>
+                <article class="panel">
+                    <h3>Image region indicators</h3>
+                    <div id="heatmapGrid" class="heatmap-grid"></div>
+                    <p class="muted small">A visual feature indicator, not a geographic pollution map.</p>
+                </article>
+            </div>
+
+            <article class="panel">
+                <h3>Recommendations</h3>
+                <ul id="recList" class="recommendations-list"></ul>
+            </article>
+
+            <article class="panel">
+                <h3>Image feature measurements</h3>
+                <div id="colorAnalysis" class="feature-grid"></div>
+            </article>
+
+            <p class="muted small" id="reportMeta"></p>
+        </section>
+    </section>
+
+    <!-- DASHBOARD PAGE -->
+    <section id="page-dashboard" class="page">
+        <div class="page-heading">
+            <p class="eyebrow">OVERVIEW</p>
+            <h1>System dashboard</h1>
+            <p>Statistics from analyses saved in the local database.</p>
+        </div>
+        <div id="statsGrid" class="stats-grid">
+            <article class="panel stat-card"><span>Total analyses</span><strong id="stat-total">0</strong></article>
+            <article class="panel stat-card"><span>Oil spills</span><strong id="stat-oil">0</strong></article>
+            <article class="panel stat-card"><span>Plastic debris</span><strong id="stat-plastic">0</strong></article>
+            <article class="panel stat-card"><span>High severity</span><strong id="stat-high">0</strong></article>
+            <article class="panel stat-card"><span>Coral bleaching</span><strong id="stat-coral">0</strong></article>
+            <article class="panel stat-card"><span>Algal blooms</span><strong id="stat-algal">0</strong></article>
+            <article class="panel stat-card"><span>Clear water</span><strong id="stat-clear">0</strong></article>
+            <article class="panel stat-card"><span>Microplastics</span><strong id="stat-micro">0</strong></article>
+        </div>
+        <button class="button secondary" onclick="loadStats()">Refresh statistics</button>
+    </section>
+
+    <!-- HISTORY PAGE -->
+    <section id="page-history" class="page">
+        <div class="page-heading">
+            <p class="eyebrow">SAVED RECORDS</p>
+            <h1>Analysis history</h1>
+            <p>Previously submitted images and their screening results.</p>
+        </div>
+        <div class="section-heading">
+            <h2>Recent analyses</h2>
+            <button class="button secondary" onclick="loadHistory()">Refresh history</button>
+        </div>
+        <div id="historyList" class="history-list">
+            <p class="muted">Loading history...</p>
+        </div>
+    </section>
+
+    <!-- ABOUT PAGE -->
+    <section id="page-about" class="page">
+        <div class="page-heading">
+            <p class="eyebrow">PROJECT INFORMATION</p>
+            <h1>About OceanGuard AI</h1>
+            <p>A local prototype for preliminary marine image screening.</p>
+        </div>
+        <div class="about-grid">
+            <article class="panel">
+                <h3>Project purpose</h3>
+                <p>This application examines basic image colour and region features to produce an indicative marine pollution-category classification.</p>
+            </article>
+            <article class="panel">
+                <h3>Technology</h3>
+                <ul>
+                    <li>Python and Flask backend</li>
+                    <li>HTML, CSS and JavaScript frontend</li>
+                    <li>NumPy and Pillow image processing</li>
+                    <li>SQLite local database</li>
+                </ul>
+            </article>
+            <article class="panel">
+                <h3>Screening categories</h3>
+                <ul>
+                    <li>Oil spills</li>
+                    <li>Plastic debris</li>
+                    <li>Coral bleaching</li>
+                    <li>Algal blooms</li>
+                    <li>Clear water</li>
+                    <li>Microplastics</li>
+                </ul>
+            </article>
+            <article class="panel">
+                <h3>Important limitation</h3>
+                <p>The current implementation uses visual heuristics. It is not a trained scientific detection model and does not perform genuine quantum computation. Field or laboratory validation is required.</p>
+            </article>
+        </div>
+    </section>
+</main>
+
+<footer class="footer">OceanGuard AI · Local prototype · Preliminary screening, not environmental certification</footer>
+</body>
+</html>
